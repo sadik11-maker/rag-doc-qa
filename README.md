@@ -1,5 +1,7 @@
 # RAG document Q&A
 
+**[▶ Try the live demo](https://sayeed-rag-docs.streamlit.app)** (runs in extractive mode, without an LLM; it may take a minute to wake up)
+
 Ask questions about your own documents and get answers **with citations**. This is a retrieval-augmented generation (RAG) pipeline built from the parts, so every step can be seen and measured. It includes a retrieval evaluation that compares keyword search with semantic search.
 
 ![Screenshot of the app](docs/screenshot.jpg)
@@ -22,7 +24,7 @@ Ask questions about your own documents and get answers **with citations**. This 
 | all-MiniLM-L6-v2 (semantic) | **0.92** | **1.00** | **0.951** | 36.5 |
 
 - **Semantic search found the right document in the top 3 for every question.** Keyword search missed 2 of 24 entirely. One example: it answered the dropout question from the metrics document, because no words overlapped.
-- Semantic search is about 15× slower per query, but still under 40 ms on a laptop CPU.
+- Semantic search was about 15× slower per query in this run. Speed depends on what else the laptop is doing: in a later run it took 86 ms against 1.5 ms. Accuracy was identical in both runs.
 - **Cutting chunks only between sentences** raised MiniLM's Hit@1 from 0.88 to 0.92 and its MRR from 0.931 to 0.951, compared with plain fixed-size word windows.
 - Remaining misses and the full list are in [`eval/results.md`](eval/results.md).
 
@@ -30,7 +32,7 @@ These numbers come from a small set of documents I wrote. They show the method a
 
 ## How it works
 
-1. **Ingest** (`rag/ingest.py`): read each file and split it into chunks of about 120 words. Cuts happen only between sentences. Each chunk repeats the last ~30 words of the previous one, so an idea that falls on a boundary is not lost.
+1. **Ingest** (`rag/ingest.py`): read each file and split it into chunks of about 120 words. Cuts happen only between sentences. Each chunk repeats the last ~30 words of the previous one, so an idea that falls on a boundary is not lost. If a chunk still opens with "It…" or "This…", the sentence that names the subject is kept next to it for the reader and the generator, but is not embedded.
 2. **Embed** (`rag/embedders.py`): turn every chunk into a vector. TF-IDF counts weighted words. MiniLM is a small pretrained transformer that maps sentences with similar *meaning* to nearby vectors. Vectors are normalized, so a dot product is the cosine similarity.
 3. **Index** (`rag/index.py`): store the vectors in a FAISS `IndexFlatIP` (exact inner-product search), with a NumPy fallback.
 4. **Retrieve**: embed the question and take the k most similar chunks.
@@ -56,7 +58,7 @@ The first run downloads the MiniLM model (~90 MB).
 
 ## Limitations and next steps
 
-- Extractive mode is a fallback. It can return a sentence that depends on the one before it (e.g. "It is the standard fix…"). An LLM writes complete answers.
+- Extractive mode, used in the live demo, only quotes sentences. It can miss the point of a broad question (e.g. "What is RAG and why use it?") or add a sentence that is only loosely related. An LLM writes complete answers.
 - The question set is small. A larger set, and checking whether answers stick to the sources (faithfulness), would make the evaluation stronger.
 - Next: hybrid BM25 + embedding search, a reranker (cross-encoder), and a persistent vector database (Chroma or pgvector) for large document sets.
 

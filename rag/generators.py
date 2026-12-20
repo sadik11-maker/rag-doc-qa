@@ -13,14 +13,13 @@ import urllib.request
 
 import numpy as np
 
+from .ingest import PRONOUN
+
 SYSTEM_PROMPT = (
     "You answer questions using ONLY the numbered context passages. "
     "Cite the passage number for every claim, like [1] or [2]. "
     "If the passages do not contain the answer, say you don't know. Keep it short."
 )
-
-
-_PRONOUN = re.compile(r"(It|This|They|These|That|Its)\b")
 
 
 def build_prompt(question: str, passages: list[str]) -> str:
@@ -41,7 +40,7 @@ class ExtractiveGenerator:
         # (passage number, all sentences of that passage, position of this sentence)
         sentences: list[tuple[int, list[str], int]] = []
         for i, p in enumerate(passages, 1):
-            sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", p) if s.strip()]
+            sents = [s.strip() for s in re.split(r"(?<=[.!?])(?<!\b\d\.)\s+", p) if s.strip()]
             sentences += [(i, sents, n) for n, s in enumerate(sents) if len(s.split()) >= 5]
         if not sentences:
             return "I don't know: the retrieved passages contain no usable sentences."
@@ -53,9 +52,9 @@ class ExtractiveGenerator:
             i, sents, n = sentences[j]
             # "It is the standard fix..." needs the sentences before it that name what "it" is.
             start = n
-            while start > 0 and n - start < 2 and _PRONOUN.match(sents[start]):
+            while start > 0 and n - start < 2 and PRONOUN.match(sents[start]):
                 start -= 1
-            text = " ".join(sents[start : n + 1])
+            text = re.sub(r"^[#\-\s]+", "", " ".join(sents[start : n + 1]))  # drop Markdown bullet/heading marks
             if not any(text in p for p in parts):
                 parts.append(f"{text} [{i}]")
         return " ".join(parts)

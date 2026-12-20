@@ -47,6 +47,12 @@ def test_pipeline_answers_with_citation_offline():
     assert ans.generator == "extractive"
 
 
+def test_chunk_opening_with_it_keeps_the_sentence_that_names_it():
+    pipe = RAGPipeline(DOCS, embedder="tfidf", generator="extractive")
+    cut = [c for c in pipe.chunks if c.text.startswith("It does not change the ranking")]
+    assert cut and "Temperature scaling" in cut[0].lead
+
+
 def test_missing_folder_raises(tmp_path):
     with pytest.raises(FileNotFoundError):
         RAGPipeline(tmp_path, embedder="tfidf", generator="extractive")

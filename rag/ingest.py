@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SUPPORTED = {".md", ".txt", ".pdf"}
+PRONOUN = re.compile(r"(It|This|They|These|That|Its)\b")
 
 
 @dataclass(frozen=True)
@@ -13,6 +14,7 @@ class Chunk:
     id: int
     source: str  # file name
     text: str
+    lead: str = ""  # sentences just before the chunk, kept when it opens with "It..."
 
 
 def read_file(path: Path) -> str:
@@ -26,6 +28,23 @@ def read_file(path: Path) -> str:
 def split_sentences(text: str) -> list[str]:
     text = re.sub(r"\s+", " ", text).strip()
     return [s for s in re.split(r"(?<=[.!?])\s+", text) if s]
+
+
+def lead_in(sentences: list[str], chunk: str, max_sentences: int = 2) -> str:
+    """Sentences before `chunk` that say what its opening "It", "This"... refers to.
+
+    The lead is shown to the reader and the answer generator. It is not embedded,
+    so it does not change the search.
+    """
+    if not PRONOUN.match(chunk):
+        return ""
+    for start in range(1, len(sentences)):
+        if " ".join(sentences[start:]).startswith(chunk):
+            first = start
+            while first > 0 and start - first < max_sentences and PRONOUN.match(sentences[first]):
+                first -= 1
+            return " ".join(sentences[first:start])
+    return ""
 
 
 def chunk_text(text: str, chunk_words: int = 120, overlap_words: int = 30) -> list[str]:
@@ -62,6 +81,8 @@ def load_chunks(docs_dir: str | Path, chunk_words: int = 120, overlap_words: int
         raise FileNotFoundError(f"No .md, .txt or .pdf files in {docs_dir}")
     chunks: list[Chunk] = []
     for path in files:
-        for text in chunk_text(read_file(path), chunk_words, overlap_words):
-            chunks.append(Chunk(id=len(chunks), source=path.name, text=text))
+        content = read_file(path)
+        sentences = split_sentences(content)
+        for text in chunk_text(content, chunk_words, overlap_words):
+            chunks.append(Chunk(len(chunks), path.name, text, lead_in(sentences, text)))
     return chunks

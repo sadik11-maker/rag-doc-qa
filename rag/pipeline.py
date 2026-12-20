@@ -37,7 +37,7 @@ class RAGPipeline:
 
     def retrieve(self, question: str, k: int = 3) -> list[Source]:
         hits = self.index.search(self.embedder.encode([question])[0], k)
-        return [Source(rank, self.chunks[i].source, score, self.chunks[i].text)
+        return [Source(rank, self.chunks[i].source, score, f"{self.chunks[i].lead} {self.chunks[i].text}".strip())
                 for rank, (i, score) in enumerate(hits, 1)]
 
     def ask(self, question: str, k: int = 3) -> Answer:
