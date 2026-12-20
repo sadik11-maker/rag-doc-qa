@@ -7,6 +7,8 @@ Both return L2-normalized float32 vectors, so a dot product equals cosine simila
 """
 from __future__ import annotations
 
+from functools import lru_cache
+
 import numpy as np
 
 
@@ -35,12 +37,18 @@ class TfidfEmbedder:
         return _normalize(self._vec.transform(texts).toarray())
 
 
+@lru_cache(maxsize=2)
+def _load_model(model_name: str):
+    """Load each model once per process, so several pipelines share the memory."""
+    from sentence_transformers import SentenceTransformer
+
+    return SentenceTransformer(model_name)
+
+
 class SentenceTransformerEmbedder:
     def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2") -> None:
-        from sentence_transformers import SentenceTransformer
-
         self.name = model_name.split("/")[-1]
-        self._model = SentenceTransformer(model_name)
+        self._model = _load_model(model_name)
 
     def fit(self, texts: list[str]) -> "SentenceTransformerEmbedder":
         return self  # pretrained: nothing to fit
